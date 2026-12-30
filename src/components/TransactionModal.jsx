@@ -18,15 +18,12 @@ export default function TransactionModal({
   const [type, setType] = useState(initialType);
   const [nameDetails, setNameDetails] = useState('');
   const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState('');
   const [date, setDate] = useState(getTodayISO());
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   const currencyMeta = getCurrencyMeta(currency);
-  const categories =
-    type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -37,7 +34,6 @@ export default function TransactionModal({
         editingTx.nameDetails || editingTx.personName || ''
       );
       setAmount(String(editingTx.amount));
-      setCategory(editingTx.category);
       setDate(editingTx.date || getTodayISO());
       setNote(editingTx.note || '');
     } else {
@@ -47,28 +43,12 @@ export default function TransactionModal({
       setType(nextType);
       setNameDetails('');
       setAmount('');
-      setCategory(
-        nextType === 'income'
-          ? INCOME_CATEGORIES[0]
-          : EXPENSE_CATEGORIES[0]
-      );
       setDate(getTodayISO());
       setNote('');
     }
 
     setError('');
   }, [isOpen, initialType, editingTx]);
-
-  const handleTypeChange = (nextType) => {
-    setType(nextType);
-
-    const list =
-      nextType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-
-    if (!list.includes(category)) {
-      setCategory(list[0]);
-    }
-  };
 
   if (!isOpen) return null;
 
@@ -96,12 +76,17 @@ export default function TransactionModal({
     setSaving(true);
 
     try {
+      const categories =
+        type === 'income'
+          ? INCOME_CATEGORIES
+          : EXPENSE_CATEGORIES;
+
       await onSave(
         {
           type,
           nameDetails: nameDetails.trim(),
           amount: numeric,
-          category: category || categories[0],
+          category: editingTx?.category || categories[0],
           date,
           note: note.trim(),
         },
@@ -156,24 +141,22 @@ export default function TransactionModal({
 
             <div className="type-toggle">
               <button
-                id="tx-type-income"
                 type="button"
                 className={`type-toggle-btn ${
                   type === 'income' ? 'active-income' : ''
                 }`}
-                onClick={() => handleTypeChange('income')}
+                onClick={() => setType('income')}
               >
                 <ArrowDownLeft size={17} />
                 Income
               </button>
 
               <button
-                id="tx-type-expense"
                 type="button"
                 className={`type-toggle-btn ${
                   type === 'expense' ? 'active-expense' : ''
                 }`}
-                onClick={() => handleTypeChange('expense')}
+                onClick={() => setType('expense')}
               >
                 <ArrowUpRight size={17} />
                 Expense
@@ -200,58 +183,37 @@ export default function TransactionModal({
               />
             </div>
 
-            <div className="form-row-2">
-              <div className="field">
-                <label className="field-label" htmlFor="tx-amount">
-                  Amount ({currencyMeta.symbol})
-                </label>
+            <div className="field">
+              <label className="field-label" htmlFor="tx-amount">
+                Amount ({currencyMeta.symbol})
+              </label>
 
-                <input
-                  id="tx-amount"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  className="input mono-num"
-                  placeholder="0.00"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="field">
-                <label className="field-label" htmlFor="tx-date">
-                  Date
-                </label>
-
-                <input
-                  id="tx-date"
-                  type="date"
-                  className="input"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  required
-                />
-              </div>
+              <input
+                id="tx-amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                className="input mono-num"
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+              />
             </div>
 
             <div className="field">
-              <label className="field-label" htmlFor="tx-category">
-                Category
+              <label className="field-label" htmlFor="tx-date">
+                Date
               </label>
 
-              <select
-                id="tx-category"
-                className="select"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              >
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
+              <input
+                id="tx-date"
+                type="date"
+                className="input"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                required
+              />
             </div>
 
             <div className="field">
