@@ -14,7 +14,7 @@ Follow these steps to connect **DKB MoneyBook** to your own Firebase project wit
 2. Click **Get started**.
 3. Under **Sign-in method**, select **Email/Password**.
 4. Toggle **Enable** on for **Email/Password** and click **Save**.
-5. *(Recommended)* Under **Settings → Authorized domains**, ensure `localhost` is listed and add your production domain once deployed (e.g., `your-app.web.app` or `your-username.github.io`).
+5. *(Required for GitHub Pages)* Under **Settings → Authorized domains**, click **Add domain** and add `dhirajdkb.github.io` (hostname only — no `https://` and no path). Also keep `localhost` for local development.
 
 ## 3. Create the Cloud Firestore Database
 1. In the left menu, open **Build → Firestore Database**.
@@ -39,23 +39,30 @@ firebase deploy --only firestore
 - Every transaction validates `type` (`income` or `expense`), positive numeric `amount`, `category`, `YYYY-MM-DD` `date`, and `note` length.
 - All other paths are denied by default.
 
-## 5. Register a Web App & Configure `.env`
+## 5. Register a Web App & Add Configuration Values
 1. Open **Project Settings → General → Your apps** and click the **Web (`</>`)** icon.
-2. Register an app named `DKB MoneyBook Web`.
-3. Copy `.env.example` to `.env` inside the project directory:
+2. Register an app named `DKB MoneyBook Web` (if not already registered).
+3. Copy the 6 values from your `firebaseConfig` object:
+   - `apiKey` → `VITE_FIREBASE_API_KEY`
+   - `authDomain` → `VITE_FIREBASE_AUTH_DOMAIN`
+   - `projectId` → `VITE_FIREBASE_PROJECT_ID`
+   - `storageBucket` → `VITE_FIREBASE_STORAGE_BUCKET`
+   - `messagingSenderId` → `VITE_FIREBASE_MESSAGING_SENDER_ID`
+   - `appId` → `VITE_FIREBASE_APP_ID`
+
+### A. For the Live GitHub Pages Website (Recommended)
+1. Open your GitHub repository **Settings → Secrets and variables → Actions**.
+2. Under **Repository secrets**, click **New repository secret** and add all 6 names above (never commit `.env` to a public repo).
+3. Go to the **Actions** tab → **Deploy DKB MoneyBook to GitHub Pages** → **Run workflow** (`main`).
+4. Wait ~30 seconds for deployment to finish, then hard-refresh your live site. **Local Preview Mode** will disappear and switch to **Cloud Synced (Firebase)**.
+
+### B. For Local Development
+1. Copy `.env.example` to `.env` inside the project directory:
    ```bash
    cp .env.example .env
    ```
-4. Paste the values from `firebaseConfig` into `.env`:
-   ```env
-   VITE_FIREBASE_API_KEY=...
-   VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
-   VITE_FIREBASE_PROJECT_ID=your-project
-   VITE_FIREBASE_STORAGE_BUCKET=your-project.firebasestorage.app
-   VITE_FIREBASE_MESSAGING_SENDER_ID=...
-   VITE_FIREBASE_APP_ID=...
-   ```
-5. Restart the dev server (`npm run dev`). The app automatically detects your `.env` keys and switches from **Local Preview** to **Cloud Synced (Firebase)**.
+2. Paste those same 6 `VITE_FIREBASE_*` values into `.env` (already ignored by `.gitignore`).
+3. Restart `npm run dev`.
 
 ## 6. Build & Deploy to Firebase Hosting (Optional)
 ```bash
