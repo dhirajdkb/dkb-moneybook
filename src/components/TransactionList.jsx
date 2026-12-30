@@ -6,9 +6,8 @@ import {
   Trash2,
   BookOpen,
 } from 'lucide-react';
+
 import {
-  INCOME_CATEGORIES,
-  EXPENSE_CATEGORIES,
   formatCurrency,
   formatReadableDate,
   groupTransactionsByDate,
@@ -23,11 +22,17 @@ export default function TransactionList({
   onDelete,
   onQuickAdd,
 }) {
-  const allCategories = [...new Set([...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES])];
   const groups = groupTransactionsByDate(transactions);
 
+  const getEntryName = (tx) =>
+    tx.nameDetails || tx.personName || tx.category || 'Transaction';
+
   const handleDeleteClick = (tx) => {
-    const label = `${tx.type === 'income' ? 'Income' : 'Expense'} of ${formatCurrency(tx.amount, currency)} (${tx.category})`;
+    const label = `${getEntryName(tx)} - ${formatCurrency(
+      tx.amount,
+      currency
+    )}`;
+
     if (window.confirm(`Delete ${label}? This cannot be undone.`)) {
       onDelete(tx.id);
     }
@@ -45,9 +50,11 @@ export default function TransactionList({
         <div>
           <h2 className="card-title">Ledger Entries</h2>
           <p className="card-subtitle">
-            {transactions.length} {transactions.length === 1 ? 'record' : 'records'} matching current view
+            {transactions.length}{' '}
+            {transactions.length === 1 ? 'record' : 'records'} matching current view
           </p>
         </div>
+
         {hasActiveFilters && (
           <button
             type="button"
@@ -68,14 +75,19 @@ export default function TransactionList({
 
       <div className="filter-row">
         <div className="input-with-icon search-field">
-          <span className="input-icon-left"><Search size={16} /></span>
+          <span className="input-icon-left">
+            <Search size={16} />
+          </span>
+
           <input
             id="ledger-search"
             type="search"
             className="input"
-            placeholder="Search note or category..."
+            placeholder="Search name or note..."
             value={filters.search}
-            onChange={(e) => onFilterChange({ search: e.target.value })}
+            onChange={(e) =>
+              onFilterChange({ search: e.target.value })
+            }
           />
         </div>
 
@@ -84,26 +96,13 @@ export default function TransactionList({
           className="select"
           aria-label="Filter by type"
           value={filters.type}
-          onChange={(e) => onFilterChange({ type: e.target.value })}
+          onChange={(e) =>
+            onFilterChange({ type: e.target.value })
+          }
         >
           <option value="all">All Types</option>
           <option value="income">Income only</option>
           <option value="expense">Expense only</option>
-        </select>
-
-        <select
-          id="ledger-category-filter"
-          className="select"
-          aria-label="Filter by category"
-          value={filters.category}
-          onChange={(e) => onFilterChange({ category: e.target.value })}
-        >
-          <option value="all">All Categories</option>
-          {allCategories.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
         </select>
 
         <input
@@ -112,7 +111,12 @@ export default function TransactionList({
           className="input"
           aria-label="From date"
           value={filters.from}
-          onChange={(e) => onFilterChange({ from: e.target.value, preset: 'custom' })}
+          onChange={(e) =>
+            onFilterChange({
+              from: e.target.value,
+              preset: 'custom',
+            })
+          }
         />
 
         <input
@@ -121,17 +125,28 @@ export default function TransactionList({
           className="input"
           aria-label="To date"
           value={filters.to}
-          onChange={(e) => onFilterChange({ to: e.target.value, preset: 'custom' })}
+          onChange={(e) =>
+            onFilterChange({
+              to: e.target.value,
+              preset: 'custom',
+            })
+          }
         />
       </div>
 
       {groups.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-state-icon"><BookOpen size={24} /></div>
+          <div className="empty-state-icon">
+            <BookOpen size={24} />
+          </div>
+
           <h3>No entries for this period</h3>
+
           <p>
-            Record your first income or expense, or adjust the date filter above to view earlier records.
+            Record your first income or expense, or adjust the
+            date filter above to view earlier records.
           </p>
+
           <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
             <button
               type="button"
@@ -140,6 +155,7 @@ export default function TransactionList({
             >
               + Add Income
             </button>
+
             <button
               type="button"
               className="btn btn-expense btn-sm"
@@ -155,9 +171,15 @@ export default function TransactionList({
             <div key={group.date} className="date-group">
               <div className="date-group-header">
                 <span>{formatReadableDate(group.date)}</span>
+
                 <span
                   className="date-group-net"
-                  style={{ color: group.net >= 0 ? 'var(--income)' : 'var(--expense)' }}
+                  style={{
+                    color:
+                      group.net >= 0
+                        ? 'var(--income)'
+                        : 'var(--expense)',
+                  }}
                 >
                   {group.net >= 0 ? '+' : '−'}
                   {formatCurrency(Math.abs(group.net), currency)}
@@ -174,32 +196,44 @@ export default function TransactionList({
                         <ArrowUpRight size={18} />
                       )}
                     </span>
+
                     <div className="tx-info">
-                      <div className="tx-category">{tx.category}</div>
-                      {tx.note && <div className="tx-note">{tx.note}</div>}
+                      <div className="tx-category">
+                        {getEntryName(tx)}
+                      </div>
+
+                      {tx.note && (
+                        <div className="tx-note">
+                          {tx.note}
+                        </div>
+                      )}
                     </div>
                   </div>
 
                   <div className="tx-right">
-                    <div className={`tx-amount mono-num ${tx.type}`}>
+                    <div
+                      className={`tx-amount mono-num ${tx.type}`}
+                    >
                       {tx.type === 'income' ? '+' : '−'}
                       {formatCurrency(tx.amount, currency)}
                     </div>
+
                     <div className="tx-actions no-print">
                       <button
                         type="button"
                         className="btn btn-ghost btn-icon"
                         onClick={() => onEdit(tx)}
-                        aria-label={`Edit ${tx.category}`}
+                        aria-label={`Edit ${getEntryName(tx)}`}
                         title="Edit entry"
                       >
                         <Pencil size={15} />
                       </button>
+
                       <button
                         type="button"
                         className="btn btn-danger-ghost btn-icon"
                         onClick={() => handleDeleteClick(tx)}
-                        aria-label={`Delete ${tx.category}`}
+                        aria-label={`Delete ${getEntryName(tx)}`}
                         title="Delete entry"
                       >
                         <Trash2 size={15} />
