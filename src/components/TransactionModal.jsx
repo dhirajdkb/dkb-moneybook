@@ -16,6 +16,7 @@ export default function TransactionModal({
   onSave,
 }) {
   const [type, setType] = useState(initialType);
+  const [nameDetails, setNameDetails] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('');
   const [date, setDate] = useState(getTodayISO());
@@ -24,30 +25,46 @@ export default function TransactionModal({
   const [saving, setSaving] = useState(false);
 
   const currencyMeta = getCurrencyMeta(currency);
-  const categories = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const categories =
+    type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 
   useEffect(() => {
     if (!isOpen) return;
+
     if (editingTx) {
       setType(editingTx.type);
+      setNameDetails(
+        editingTx.nameDetails || editingTx.personName || ''
+      );
       setAmount(String(editingTx.amount));
       setCategory(editingTx.category);
       setDate(editingTx.date || getTodayISO());
       setNote(editingTx.note || '');
     } else {
-      const nextType = initialType === 'income' ? 'income' : 'expense';
+      const nextType =
+        initialType === 'income' ? 'income' : 'expense';
+
       setType(nextType);
+      setNameDetails('');
       setAmount('');
-      setCategory(nextType === 'income' ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]);
+      setCategory(
+        nextType === 'income'
+          ? INCOME_CATEGORIES[0]
+          : EXPENSE_CATEGORIES[0]
+      );
       setDate(getTodayISO());
       setNote('');
     }
+
     setError('');
   }, [isOpen, initialType, editingTx]);
 
   const handleTypeChange = (nextType) => {
     setType(nextType);
-    const list = nextType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+
+    const list =
+      nextType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+
     if (!list.includes(category)) {
       setCategory(list[0]);
     }
@@ -57,11 +74,19 @@ export default function TransactionModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     const numeric = Number(amount);
+
+    if (!nameDetails.trim()) {
+      setError('Please enter Name / Details.');
+      return;
+    }
+
     if (!Number.isFinite(numeric) || numeric <= 0) {
       setError('Please enter a valid amount greater than 0.');
       return;
     }
+
     if (!date) {
       setError('Please choose a valid date.');
       return;
@@ -69,10 +94,12 @@ export default function TransactionModal({
 
     setError('');
     setSaving(true);
+
     try {
       await onSave(
         {
           type,
+          nameDetails: nameDetails.trim(),
           amount: numeric,
           category: category || categories[0],
           date,
@@ -80,6 +107,7 @@ export default function TransactionModal({
         },
         editingTx?.id || null
       );
+
       onClose();
     } catch (err) {
       setError(err?.message || 'Failed to save entry.');
@@ -101,8 +129,13 @@ export default function TransactionModal({
       <div className="modal-card">
         <div className="modal-header">
           <h2 id="tx-modal-title">
-            {editingTx ? 'Edit Entry' : type === 'income' ? 'Add Income' : 'Add Expense'}
+            {editingTx
+              ? 'Edit Entry'
+              : type === 'income'
+                ? 'Add Income'
+                : 'Add Expense'}
           </h2>
+
           <button
             type="button"
             className="btn btn-ghost btn-icon"
@@ -125,16 +158,21 @@ export default function TransactionModal({
               <button
                 id="tx-type-income"
                 type="button"
-                className={`type-toggle-btn ${type === 'income' ? 'active-income' : ''}`}
+                className={`type-toggle-btn ${
+                  type === 'income' ? 'active-income' : ''
+                }`}
                 onClick={() => handleTypeChange('income')}
               >
                 <ArrowDownLeft size={17} />
                 Income
               </button>
+
               <button
                 id="tx-type-expense"
                 type="button"
-                className={`type-toggle-btn ${type === 'expense' ? 'active-expense' : ''}`}
+                className={`type-toggle-btn ${
+                  type === 'expense' ? 'active-expense' : ''
+                }`}
                 onClick={() => handleTypeChange('expense')}
               >
                 <ArrowUpRight size={17} />
@@ -142,11 +180,32 @@ export default function TransactionModal({
               </button>
             </div>
 
+            <div className="field">
+              <label
+                className="field-label"
+                htmlFor="tx-name-details"
+              >
+                Name / Details
+              </label>
+
+              <input
+                id="tx-name-details"
+                type="text"
+                className="input"
+                placeholder="Enter name or details"
+                value={nameDetails}
+                onChange={(e) => setNameDetails(e.target.value)}
+                maxLength={100}
+                required
+              />
+            </div>
+
             <div className="form-row-2">
               <div className="field">
                 <label className="field-label" htmlFor="tx-amount">
                   Amount ({currencyMeta.symbol})
                 </label>
+
                 <input
                   id="tx-amount"
                   type="number"
@@ -157,7 +216,6 @@ export default function TransactionModal({
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   required
-                  autoFocus
                 />
               </div>
 
@@ -165,6 +223,7 @@ export default function TransactionModal({
                 <label className="field-label" htmlFor="tx-date">
                   Date
                 </label>
+
                 <input
                   id="tx-date"
                   type="date"
@@ -180,6 +239,7 @@ export default function TransactionModal({
               <label className="field-label" htmlFor="tx-category">
                 Category
               </label>
+
               <select
                 id="tx-category"
                 className="select"
@@ -198,10 +258,11 @@ export default function TransactionModal({
               <label className="field-label" htmlFor="tx-note">
                 Note / Description (optional)
               </label>
+
               <textarea
                 id="tx-note"
                 className="textarea"
-                placeholder="e.g. Monthly salary, lunch with team, electricity bill..."
+                placeholder="What was the money for?"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={280}
@@ -210,16 +271,29 @@ export default function TransactionModal({
           </div>
 
           <div className="modal-footer">
-            <button type="button" className="btn btn-secondary" onClick={onClose}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={onClose}
+            >
               Cancel
             </button>
+
             <button
               id="tx-save-btn"
               type="submit"
-              className={`btn ${type === 'income' ? 'btn-primary' : 'btn-expense'}`}
+              className={`btn ${
+                type === 'income' ? 'btn-primary' : 'btn-expense'
+              }`}
               disabled={saving}
             >
-              {saving ? 'Saving...' : editingTx ? 'Update Entry' : `Save ${type === 'income' ? 'Income' : 'Expense'}`}
+              {saving
+                ? 'Saving...'
+                : editingTx
+                  ? 'Update Entry'
+                  : `Save ${
+                      type === 'income' ? 'Income' : 'Expense'
+                    }`}
             </button>
           </div>
         </form>
