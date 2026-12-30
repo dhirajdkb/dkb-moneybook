@@ -22,7 +22,6 @@ export function exportJsonBackup({ profile, transactions, currency }) {
     exportedAt: new Date().toISOString(),
     account: {
       uid: profile?.uid || '',
-      fullName: profile?.fullName || '',
       email: profile?.email || '',
       currency: currency || profile?.currency || 'INR',
     },

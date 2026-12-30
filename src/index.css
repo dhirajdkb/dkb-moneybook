@@ -529,32 +529,6 @@ button {
   gap: 13px;
 }
 
-.brand-name-preview {
-  padding: 9px 12px;
-  background: var(--surface-subtle);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-sm);
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.brand-name-preview-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--brand);
-  letter-spacing: 0.02em;
-}
-
-.brand-name-preview-user {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--ink);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  line-height: 1.2;
-}
-
 .auth-footer-link {
   background: none;
   border: none;
@@ -652,23 +626,14 @@ button {
   min-width: 0;
 }
 
-/* Small DKB MoneyBook brand name directly above large uppercase Full Name */
-.brand-small-name {
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  color: var(--brand);
-  line-height: 1.25;
-}
-
-.brand-user-name {
+/* Sole DKB MoneyBook app title */
+.brand-app-title {
   margin: 0;
-  font-size: clamp(19px, 2.5vw, 24px);
+  font-size: clamp(19px, 2.5vw, 23px);
   font-weight: 800;
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
+  letter-spacing: -0.02em;
   color: var(--ink);
-  line-height: 1.15;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

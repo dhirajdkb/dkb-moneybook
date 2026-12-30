@@ -21,19 +21,16 @@ service cloud.firestore {
         && data.note.size() <= 300;
     }
 
-    // User profile — linked permanently to the registered account
+    // User profile — private to the signed-in account
     match /users/{userId} {
       allow read: if isOwner(userId);
 
       allow create: if isOwner(userId)
-        && request.resource.data.fullName is string
-        && request.resource.data.fullName.size() >= 2
-        && request.resource.data.fullName.size() <= 80
         && request.resource.data.email is string
         && request.resource.data.currency is string
         && request.resource.data.currency in ['INR', 'USD', 'EUR', 'GBP'];
 
-      // Allow updating display currency & updatedAt only; registered name cannot be modified
+      // Allow updating display currency & updatedAt only
       allow update: if isOwner(userId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currency', 'updatedAt'])
         && request.resource.data.currency in ['INR', 'USD', 'EUR', 'GBP'];

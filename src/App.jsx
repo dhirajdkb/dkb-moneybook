@@ -215,13 +215,11 @@ export default function App() {
     );
   }
 
-  const displayName = profile?.fullName || authUser.displayName || 'USER';
   const currency = profile?.currency || 'INR';
 
   return (
     <div className="app-shell">
       <Header
-        fullName={displayName}
         activeView={activeView}
         onChangeView={setActiveView}
         storageMode={storageMode}
@@ -300,7 +298,7 @@ export default function App() {
 
         {activeView === 'backup' && (
           <BackupAccountView
-            profile={profile || { uid: authUser.uid, email: authUser.email, fullName: displayName }}
+            profile={profile || { uid: authUser.uid, email: authUser.email }}
             transactions={transactions}
             currency={currency}
             storageMode={storageMode}

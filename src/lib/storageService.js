@@ -2,7 +2,6 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
-  updateProfile,
   sendPasswordResetEmail,
   onAuthStateChanged,
 } from 'firebase/auth';
@@ -22,7 +21,6 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured } from './firebase';
-import { normalizeFullName } from './constants';
 
 const PREVIEW_USERS_KEY = 'dkb_moneybook_preview_users_v1';
 const PREVIEW_SESSION_KEY = 'dkb_moneybook_preview_session_v1';
@@ -101,7 +99,7 @@ export function mapAuthError(error) {
 }
 
 /* ======================================================
-   Authentication & Account Profile (Read-Only Name)
+   Authentication & Account Profile
    ====================================================== */
 
 export function subscribeAuthState(callback, mode) {
@@ -114,7 +112,6 @@ export function subscribeAuthState(callback, mode) {
       callback({
         uid: fbUser.uid,
         email: fbUser.email || '',
-        displayName: normalizeFullName(fbUser.displayName),
       });
     });
   }
@@ -126,7 +123,7 @@ export function subscribeAuthState(callback, mode) {
   const found = sessionUid ? Object.values(users).find((u) => u.uid === sessionUid) : null;
   callback(
     found
-      ? { uid: found.uid, email: found.email, displayName: found.fullName }
+      ? { uid: found.uid, email: found.email }
       : null
   );
   return () => {
@@ -134,13 +131,9 @@ export function subscribeAuthState(callback, mode) {
   };
 }
 
-export async function registerAccount({ fullName, email, password }, mode) {
-  const cleanName = normalizeFullName(fullName);
+export async function registerAccount({ email, password }, mode) {
   const cleanEmail = String(email || '').trim().toLowerCase();
 
-  if (cleanName.length < 2) {
-    throw new Error('Please enter your Full Name (at least 2 characters).');
-  }
   if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     throw new Error('Please enter a valid email address.');
   }
@@ -152,14 +145,9 @@ export async function registerAccount({ fullName, email, password }, mode) {
     const credential = await createUserWithEmailAndPassword(auth, cleanEmail, password);
     const fbUser = credential.user;
 
-    // Link Full Name directly to the Firebase Auth profile for cross-device availability
-    await updateProfile(fbUser, { displayName: cleanName });
-
-    // Store permanent user profile in Firestore under users/{uid}
+    // Store private user account metadata in Firestore under users/{uid}
     const profileRef = doc(db, 'users', fbUser.uid);
     await setDoc(profileRef, {
-      fullName: cleanName,
-      displayNameUppercase: cleanName.toUpperCase(),
       email: cleanEmail,
       currency: 'INR',
       createdAt: serverTimestamp(),
@@ -169,7 +157,6 @@ export async function registerAccount({ fullName, email, password }, mode) {
     return {
       uid: fbUser.uid,
       email: cleanEmail,
-      fullName: cleanName,
       currency: 'INR',
     };
   }
@@ -186,7 +173,6 @@ export async function registerAccount({ fullName, email, password }, mode) {
   const record = {
     uid,
     email: cleanEmail,
-    fullName: cleanName,
     passwordHash: btoa(unescape(encodeURIComponent(password))),
     currency: 'INR',
     createdAt: new Date().toISOString(),
@@ -198,8 +184,8 @@ export async function registerAccount({ fullName, email, password }, mode) {
   localStorage.setItem(PREVIEW_SESSION_KEY, uid);
   writeJson(`${PREVIEW_TX_PREFIX}${uid}`, []);
 
-  emitPreviewAuth({ uid, email: cleanEmail, displayName: cleanName });
-  return { uid, email: cleanEmail, fullName: cleanName, currency: 'INR' };
+  emitPreviewAuth({ uid, email: cleanEmail });
+  return { uid, email: cleanEmail, currency: 'INR' };
 }
 
 export async function loginAccount({ email, password }, mode) {
@@ -213,20 +199,15 @@ export async function loginAccount({ email, password }, mode) {
     const credential = await signInWithEmailAndPassword(auth, cleanEmail, password);
     const fbUser = credential.user;
 
-    // Fetch Firestore profile so the account's registered Full Name stays synced across devices
     const profileRef = doc(db, 'users', fbUser.uid);
     const snap = await getDoc(profileRef);
-    let fullName = normalizeFullName(fbUser.displayName);
     let currency = 'INR';
 
     if (snap.exists()) {
       const data = snap.data();
-      fullName = normalizeFullName(data.fullName) || fullName;
       currency = data.currency || 'INR';
-    } else if (fullName) {
+    } else {
       await setDoc(profileRef, {
-        fullName,
-        displayNameUppercase: fullName.toUpperCase(),
         email: cleanEmail,
         currency: 'INR',
         createdAt: serverTimestamp(),
@@ -234,7 +215,7 @@ export async function loginAccount({ email, password }, mode) {
       });
     }
 
-    return { uid: fbUser.uid, email: cleanEmail, fullName, currency };
+    return { uid: fbUser.uid, email: cleanEmail, currency };
   }
 
   // Local Preview Mode login
@@ -248,11 +229,10 @@ export async function loginAccount({ email, password }, mode) {
   }
 
   localStorage.setItem(PREVIEW_SESSION_KEY, record.uid);
-  emitPreviewAuth({ uid: record.uid, email: record.email, displayName: record.fullName });
+  emitPreviewAuth({ uid: record.uid, email: record.email });
   return {
     uid: record.uid,
     email: record.email,
-    fullName: record.fullName,
     currency: record.currency || 'INR',
   };
 }
@@ -268,7 +248,6 @@ export async function requestPasswordReset(email, mode) {
     return;
   }
 
-  // In Preview mode, simulate friendly notice
   throw new Error('Password reset emails require real Firebase configuration in .env.');
 }
 
@@ -291,22 +270,17 @@ export function subscribeUserProfile(user, mode, callback) {
       (snap) => {
         if (snap.exists()) {
           const data = snap.data();
-          const fullName = normalizeFullName(data.fullName) || normalizeFullName(user.displayName);
           callback({
             uid: user.uid,
             email: data.email || user.email,
-            fullName,
             currency: data.currency || 'INR',
             createdAt: toIsoString(data.createdAt),
             updatedAt: toIsoString(data.updatedAt),
           });
         } else {
-          // Fallback to Firebase Auth displayName if profile doc hasn't synced yet
-          const fallbackName = normalizeFullName(user.displayName) || 'USER';
           callback({
             uid: user.uid,
             email: user.email,
-            fullName: fallbackName,
             currency: 'INR',
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
@@ -317,7 +291,6 @@ export function subscribeUserProfile(user, mode, callback) {
         callback({
           uid: user.uid,
           email: user.email,
-          fullName: normalizeFullName(user.displayName) || 'USER',
           currency: 'INR',
         });
       }
@@ -334,7 +307,6 @@ export function subscribeUserProfile(user, mode, callback) {
   callback({
     uid: user.uid,
     email: found?.email || user.email,
-    fullName: found?.fullName || user.displayName,
     currency: found?.currency || 'INR',
     createdAt: found?.createdAt || new Date().toISOString(),
     updatedAt: found?.updatedAt || new Date().toISOString(),
@@ -348,7 +320,6 @@ export function subscribeUserProfile(user, mode, callback) {
 export async function updateCurrencyPreference(uid, currency, mode) {
   if (mode === 'firebase' && isFirebaseConfigured && db) {
     const profileRef = doc(db, 'users', uid);
-    // Intentionally updates ONLY currency and updatedAt — registered fullName is never modified here
     await updateDoc(profileRef, {
       currency,
       updatedAt: serverTimestamp(),
@@ -365,7 +336,6 @@ export async function updateCurrencyPreference(uid, currency, mode) {
     emitPreviewProfile(uid, {
       uid: u.uid,
       email: u.email,
-      fullName: u.fullName,
       currency,
       createdAt: u.createdAt,
       updatedAt: users[key].updatedAt,

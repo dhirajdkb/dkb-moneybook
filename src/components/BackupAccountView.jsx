@@ -117,32 +117,21 @@ export default function BackupAccountView({
 
   return (
     <div className="account-grid">
-      {/* Linked Account (Read-only Full Name — no Save Name / Edit Name controls) */}
+      {/* Linked Account — app name only, no personal name display */}
       <section className="card">
         <div className="card-header" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
           <div style={{ minWidth: 0, flex: 1 }}>
             <h2 className="card-title">Linked Account</h2>
             <p className="card-subtitle">
-              Your name is automatically linked from your registration profile across devices.
+              Your ledger is securely linked to your account across devices.
             </p>
           </div>
           <ShieldCheck size={20} color="var(--brand)" style={{ flexShrink: 0, marginTop: 2 }} />
         </div>
 
         <div className="profile-identity">
-          <div className="brand-small-name">DKB MoneyBook</div>
-          <div
-            id="account-readonly-fullname"
-            style={{
-              fontSize: 22,
-              fontWeight: 800,
-              letterSpacing: '0.045em',
-              textTransform: 'uppercase',
-              color: 'var(--ink)',
-              marginTop: 2,
-            }}
-          >
-            {(profile?.fullName || 'USER').trim().toUpperCase()}
+          <div className="brand-app-title" id="account-app-name">
+            DKB MoneyBook
           </div>
         </div>
 

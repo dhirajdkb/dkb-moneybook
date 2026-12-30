@@ -1,14 +1,11 @@
 import { BookOpen, BarChart3, ShieldCheck, LogOut } from 'lucide-react';
 
 export default function Header({
-  fullName,
   activeView,
   onChangeView,
   storageMode,
   onLogout,
 }) {
-  const uppercaseName = (fullName || 'USER').trim().toUpperCase();
-
   return (
     <header className="app-header">
       <div className="app-header-inner">
@@ -19,9 +16,8 @@ export default function Header({
             className="brand-lockup-icon"
           />
           <div className="brand-lockup-text">
-            <span className="brand-small-name">DKB MoneyBook</span>
-            <h1 className="brand-user-name" id="header-user-fullname">
-              {uppercaseName}
+            <h1 className="brand-app-title" id="header-app-name">
+              DKB MoneyBook
             </h1>
           </div>
         </div>

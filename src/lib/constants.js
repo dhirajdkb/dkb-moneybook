@@ -135,12 +135,6 @@ export function formatMonthShort(ym) {
   });
 }
 
-export function normalizeFullName(name) {
-  return String(name || '')
-    .trim()
-    .replace(/\s+/g, ' ');
-}
-
 export function groupTransactionsByDate(transactions) {
   const map = new Map();
   for (const tx of transactions) {

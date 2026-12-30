@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   Mail,
   Lock,
-  User,
   Eye,
   EyeOff,
   ShieldCheck,
@@ -19,11 +18,9 @@ import {
   mapAuthError,
 } from '../lib/storageService';
 import { isFirebaseConfigured, missingFirebaseKeys } from '../lib/firebase';
-import { normalizeFullName } from '../lib/constants';
 
 export default function AuthScreen({ storageMode, onSwitchMode }) {
   const [tab, setTab] = useState('login'); // 'login' | 'register' | 'reset'
-  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -45,7 +42,7 @@ export default function AuthScreen({ storageMode, onSwitchMode }) {
 
     try {
       if (tab === 'register') {
-        await registerAccount({ fullName, email, password }, storageMode);
+        await registerAccount({ email, password }, storageMode);
       } else if (tab === 'login') {
         await loginAccount({ email, password }, storageMode);
       } else if (tab === 'reset') {
@@ -58,8 +55,6 @@ export default function AuthScreen({ storageMode, onSwitchMode }) {
       setLoading(false);
     }
   };
-
-  const previewName = normalizeFullName(fullName).toUpperCase();
 
   return (
     <div className="auth-page">
@@ -82,7 +77,7 @@ export default function AuthScreen({ storageMode, onSwitchMode }) {
             </li>
             <li className="auth-feature-item">
               <span className="auth-feature-icon"><Cloud size={16} /></span>
-              <span>Real-time profile name &amp; transaction sync across devices</span>
+              <span>Real-time transaction sync across devices</span>
             </li>
             <li className="auth-feature-item">
               <span className="auth-feature-icon"><BarChart3 size={16} /></span>
@@ -167,7 +162,7 @@ export default function AuthScreen({ storageMode, onSwitchMode }) {
           </h2>
           <p className="auth-subtitle">
             {tab === 'login' && 'Sign in to access your synced DKB MoneyBook ledger.'}
-            {tab === 'register' && 'Register with your Full Name, Email, and Password.'}
+            {tab === 'register' && 'Register with your Email Address and Password.'}
             {tab === 'reset' && 'We will send a password reset link to your email address.'}
           </p>
 
@@ -186,34 +181,6 @@ export default function AuthScreen({ storageMode, onSwitchMode }) {
           )}
 
           <form className="auth-form" onSubmit={handleSubmit} noValidate>
-            {tab === 'register' && (
-              <div className="field">
-                <label className="field-label" htmlFor="auth-fullname">
-                  Full Name
-                </label>
-                <div className="input-with-icon">
-                  <span className="input-icon-left"><User size={17} /></span>
-                  <input
-                    id="auth-fullname"
-                    type="text"
-                    className="input"
-                    placeholder="e.g. Dhiraj DKB"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    autoComplete="name"
-                    required
-                    maxLength={80}
-                  />
-                </div>
-                {previewName && (
-                  <div className="brand-name-preview" aria-label="Header name preview">
-                    <span className="brand-name-preview-label">DKB MoneyBook</span>
-                    <span className="brand-name-preview-user">{previewName}</span>
-                  </div>
-                )}
-              </div>
-            )}
-
             <div className="field">
               <label className="field-label" htmlFor="auth-email">
                 Email Address
@@ -299,12 +266,6 @@ export default function AuthScreen({ storageMode, onSwitchMode }) {
                 &larr; Back to Sign In
               </button>
             </div>
-          )}
-
-          {tab === 'register' && (
-            <p className="field-hint" style={{ marginTop: 14, textAlign: 'center' }}>
-              Your registered Full Name is permanently linked to your account and displayed across all devices.
-            </p>
           )}
         </div>
       </section>

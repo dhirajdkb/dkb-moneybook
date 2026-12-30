@@ -14,7 +14,7 @@ Follow these steps to connect **DKB MoneyBook** to your own Firebase project wit
 2. Click **Get started**.
 3. Under **Sign-in method**, select **Email/Password**.
 4. Toggle **Enable** on for **Email/Password** and click **Save**.
-5. *(Recommended)* Under **Settings → Authorized domains**, ensure `localhost` is listed and add your production domain once deployed (e.g., `your-app.web.app`).
+5. *(Recommended)* Under **Settings → Authorized domains**, ensure `localhost` is listed and add your production domain once deployed (e.g., `your-app.web.app` or `your-username.github.io`).
 
 ## 3. Create the Cloud Firestore Database
 1. In the left menu, open **Build → Firestore Database**.
@@ -34,15 +34,15 @@ firebase deploy --only firestore
 
 ### What These Rules Enforce
 - Every document under `users/{uid}` and `users/{uid}/transactions/{txId}` is **strictly private** to the signed-in owner (`request.auth.uid == uid`).
-- On account registration, `fullName`, `email`, and `currency` are stored under `users/{uid}`.
-- **`fullName` cannot be modified after registration** (only `currency` and `updatedAt` are updatable).
+- On account registration, `email` and `currency` are stored under `users/{uid}`.
+- Only `currency` and `updatedAt` are updatable on the user profile document.
 - Every transaction validates `type` (`income` or `expense`), positive numeric `amount`, `category`, `YYYY-MM-DD` `date`, and `note` length.
 - All other paths are denied by default.
 
 ## 5. Register a Web App & Configure `.env`
 1. Open **Project Settings → General → Your apps** and click the **Web (`</>`)** icon.
 2. Register an app named `DKB MoneyBook Web`.
-3. Copy `.env.example` to `.env` in `/home/antigravity/dkb-moneybook/`:
+3. Copy `.env.example` to `.env` inside the project directory:
    ```bash
    cp .env.example .env
    ```
@@ -57,17 +57,7 @@ firebase deploy --only firestore
    ```
 5. Restart the dev server (`npm run dev`). The app automatically detects your `.env` keys and switches from **Local Preview** to **Cloud Synced (Firebase)**.
 
-## 6. How Cross-Device Profile Name Works
-- During registration, the app collects **Full Name**, **Email Address**, and **Password**.
-- It calls `createUserWithEmailAndPassword`, saves the name to Firebase Auth with `updateProfile(user, { displayName: fullName })`, and writes `users/{uid}` in Cloud Firestore.
-- Whenever the user signs in on another phone, tablet, or browser, the app reads `users/{uid}` (with `auth.currentUser.displayName` fallback) and automatically renders:
-  ```text
-  DKB MoneyBook
-  DHIRAJ DKB
-  ```
-- There is intentionally **no Save Name or Edit Name feature** anywhere in the UI or Firestore update rules.
-
-## 7. Build & Deploy to Firebase Hosting (Optional)
+## 6. Build & Deploy to Firebase Hosting (Optional)
 ```bash
 npm run build
 firebase deploy --only hosting
@@ -77,8 +67,6 @@ After deployment, DKB MoneyBook is installable as a Progressive Web App (PWA) on
 ## Data Schema Reference
 ```text
 users/{uid}
-  ├── fullName: string              ("Dhiraj DKB")
-  ├── displayNameUppercase: string  ("DHIRAJ DKB")
   ├── email: string
   ├── currency: "INR" | "USD" | "EUR" | "GBP"
   ├── createdAt: timestamp
