@@ -5,6 +5,7 @@ import {
   sendPasswordResetEmail,
   onAuthStateChanged,
 } from 'firebase/auth';
+
 import {
   doc,
   getDoc,
@@ -20,6 +21,7 @@ import {
   writeBatch,
   serverTimestamp,
 } from 'firebase/firestore';
+
 import { auth, db, isFirebaseConfigured } from './firebase';
 
 const PREVIEW_USERS_KEY = 'dkb_moneybook_preview_users_v1';
@@ -74,8 +76,26 @@ function toIsoString(val) {
   return new Date().toISOString();
 }
 
+function makeTransactionPayload(txData, previousCategory = '') {
+  const type = txData.type === 'income' ? 'income' : 'expense';
+
+  return {
+    type,
+    nameDetails: String(txData.nameDetails || '').trim(),
+    amount: Math.round(Number(txData.amount) * 100) / 100,
+    category: String(
+      txData.category ||
+      previousCategory ||
+      (type === 'income' ? 'Income' : 'Expense')
+    ).trim(),
+    date: String(txData.date),
+    note: String(txData.note || '').trim(),
+  };
+}
+
 export function mapAuthError(error) {
   const code = error?.code || '';
+
   switch (code) {
     case 'auth/email-already-in-use':
       return 'An account with this email address already exists. Please sign in instead.';
@@ -98,9 +118,7 @@ export function mapAuthError(error) {
   }
 }
 
-/* ======================================================
-   Authentication & Account Profile
-   ====================================================== */
+/* Authentication & Account Profile */
 
 export function subscribeAuthState(callback, mode) {
   if (mode === 'firebase' && isFirebaseConfigured && auth) {
@@ -109,6 +127,7 @@ export function subscribeAuthState(callback, mode) {
         callback(null);
         return;
       }
+
       callback({
         uid: fbUser.uid,
         email: fbUser.email || '',
@@ -116,19 +135,19 @@ export function subscribeAuthState(callback, mode) {
     });
   }
 
-  // Local Preview mode (only used when Firebase .env keys are not yet set)
   previewListeners.auth.add(callback);
+
   const sessionUid = localStorage.getItem(PREVIEW_SESSION_KEY);
   const users = readJson(PREVIEW_USERS_KEY, {});
-  const found = sessionUid ? Object.values(users).find((u) => u.uid === sessionUid) : null;
+  const found = sessionUid
+    ? Object.values(users).find((u) => u.uid === sessionUid)
+    : null;
+
   callback(
-    found
-      ? { uid: found.uid, email: found.email }
-      : null
+    found ? { uid: found.uid, email: found.email } : null
   );
-  return () => {
-    previewListeners.auth.delete(callback);
-  };
+
+  return () => previewListeners.auth.delete(callback);
 }
 
 export async function registerAccount({ email, password }, mode) {
@@ -137,16 +156,21 @@ export async function registerAccount({ email, password }, mode) {
   if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     throw new Error('Please enter a valid email address.');
   }
+
   if (!password || password.length < 6) {
     throw new Error('Password must be at least 6 characters.');
   }
 
   if (mode === 'firebase' && isFirebaseConfigured && auth && db) {
-    const credential = await createUserWithEmailAndPassword(auth, cleanEmail, password);
-    const fbUser = credential.user;
+    const credential = await createUserWithEmailAndPassword(
+      auth,
+      cleanEmail,
+      password
+    );
 
-    // Store private user account metadata in Firestore under users/{uid}
+    const fbUser = credential.user;
     const profileRef = doc(db, 'users', fbUser.uid);
+
     await setDoc(profileRef, {
       email: cleanEmail,
       currency: 'INR',
@@ -161,15 +185,18 @@ export async function registerAccount({ email, password }, mode) {
     };
   }
 
-  // Local Preview Mode registration
   const users = readJson(PREVIEW_USERS_KEY, {});
+
   if (users[cleanEmail]) {
-    const err = new Error('An account with this email address already exists.');
+    const err = new Error(
+      'An account with this email address already exists.'
+    );
     err.code = 'auth/email-already-in-use';
     throw err;
   }
 
   const uid = `preview_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+
   const record = {
     uid,
     email: cleanEmail,
@@ -185,6 +212,7 @@ export async function registerAccount({ email, password }, mode) {
   writeJson(`${PREVIEW_TX_PREFIX}${uid}`, []);
 
   emitPreviewAuth({ uid, email: cleanEmail });
+
   return { uid, email: cleanEmail, currency: 'INR' };
 }
 
@@ -196,16 +224,20 @@ export async function loginAccount({ email, password }, mode) {
   }
 
   if (mode === 'firebase' && isFirebaseConfigured && auth && db) {
-    const credential = await signInWithEmailAndPassword(auth, cleanEmail, password);
-    const fbUser = credential.user;
+    const credential = await signInWithEmailAndPassword(
+      auth,
+      cleanEmail,
+      password
+    );
 
+    const fbUser = credential.user;
     const profileRef = doc(db, 'users', fbUser.uid);
     const snap = await getDoc(profileRef);
+
     let currency = 'INR';
 
     if (snap.exists()) {
-      const data = snap.data();
-      currency = data.currency || 'INR';
+      currency = snap.data().currency || 'INR';
     } else {
       await setDoc(profileRef, {
         email: cleanEmail,
@@ -218,10 +250,10 @@ export async function loginAccount({ email, password }, mode) {
     return { uid: fbUser.uid, email: cleanEmail, currency };
   }
 
-  // Local Preview Mode login
   const users = readJson(PREVIEW_USERS_KEY, {});
   const record = users[cleanEmail];
   const attempt = btoa(unescape(encodeURIComponent(password)));
+
   if (!record || record.passwordHash !== attempt) {
     const err = new Error('Invalid email address or password.');
     err.code = 'auth/invalid-credential';
@@ -230,6 +262,7 @@ export async function loginAccount({ email, password }, mode) {
 
   localStorage.setItem(PREVIEW_SESSION_KEY, record.uid);
   emitPreviewAuth({ uid: record.uid, email: record.email });
+
   return {
     uid: record.uid,
     email: record.email,
@@ -239,6 +272,7 @@ export async function loginAccount({ email, password }, mode) {
 
 export async function requestPasswordReset(email, mode) {
   const cleanEmail = String(email || '').trim().toLowerCase();
+
   if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     throw new Error('Please enter a valid email address.');
   }
@@ -248,7 +282,9 @@ export async function requestPasswordReset(email, mode) {
     return;
   }
 
-  throw new Error('Password reset emails require real Firebase configuration in .env.');
+  throw new Error(
+    'Password reset emails require real Firebase configuration in .env.'
+  );
 }
 
 export async function logoutAccount(mode) {
@@ -256,6 +292,7 @@ export async function logoutAccount(mode) {
     await signOut(auth);
     return;
   }
+
   localStorage.removeItem(PREVIEW_SESSION_KEY);
   emitPreviewAuth(null);
 }
@@ -265,11 +302,13 @@ export function subscribeUserProfile(user, mode, callback) {
 
   if (mode === 'firebase' && isFirebaseConfigured && db) {
     const profileRef = doc(db, 'users', user.uid);
+
     return onSnapshot(
       profileRef,
       (snap) => {
         if (snap.exists()) {
           const data = snap.data();
+
           callback({
             uid: user.uid,
             email: data.email || user.email,
@@ -300,10 +339,12 @@ export function subscribeUserProfile(user, mode, callback) {
   if (!previewListeners.profile.has(user.uid)) {
     previewListeners.profile.set(user.uid, new Set());
   }
+
   previewListeners.profile.get(user.uid).add(callback);
 
   const users = readJson(PREVIEW_USERS_KEY, {});
   const found = Object.values(users).find((u) => u.uid === user.uid);
+
   callback({
     uid: user.uid,
     email: found?.email || user.email,
@@ -320,19 +361,29 @@ export function subscribeUserProfile(user, mode, callback) {
 export async function updateCurrencyPreference(uid, currency, mode) {
   if (mode === 'firebase' && isFirebaseConfigured && db) {
     const profileRef = doc(db, 'users', uid);
+
     await updateDoc(profileRef, {
       currency,
       updatedAt: serverTimestamp(),
     });
+
     return;
   }
 
   const users = readJson(PREVIEW_USERS_KEY, {});
   const entry = Object.entries(users).find(([, u]) => u.uid === uid);
+
   if (entry) {
     const [key, u] = entry;
-    users[key] = { ...u, currency, updatedAt: new Date().toISOString() };
+
+    users[key] = {
+      ...u,
+      currency,
+      updatedAt: new Date().toISOString(),
+    };
+
     writeJson(PREVIEW_USERS_KEY, users);
+
     emitPreviewProfile(uid, {
       uid: u.uid,
       email: u.email,
@@ -343,9 +394,7 @@ export async function updateCurrencyPreference(uid, currency, mode) {
   }
 }
 
-/* ======================================================
-   Transactions CRUD (User-Specific Cloud Storage)
-   ====================================================== */
+/* Transactions */
 
 export function subscribeTransactions(uid, mode, callback, onError) {
   if (!uid) return () => {};
@@ -353,22 +402,26 @@ export function subscribeTransactions(uid, mode, callback, onError) {
   if (mode === 'firebase' && isFirebaseConfigured && db) {
     const txCol = collection(db, 'users', uid, 'transactions');
     const q = query(txCol, orderBy('date', 'desc'));
+
     return onSnapshot(
       q,
       (snapshot) => {
         const items = snapshot.docs.map((d) => {
           const data = d.data();
+
           return {
             id: d.id,
             type: data.type,
             amount: Number(data.amount),
-            category: data.category,
+            category: data.category || 'Other',
+            nameDetails: data.nameDetails || '',
             date: data.date,
             note: data.note || '',
             createdAt: toIsoString(data.createdAt),
             updatedAt: toIsoString(data.updatedAt),
           };
         });
+
         callback(sortTransactions(items));
       },
       (err) => {
@@ -380,6 +433,7 @@ export function subscribeTransactions(uid, mode, callback, onError) {
   if (!previewListeners.tx.has(uid)) {
     previewListeners.tx.set(uid, new Set());
   }
+
   previewListeners.tx.get(uid).add(callback);
 
   const items = readJson(`${PREVIEW_TX_PREFIX}${uid}`, []);
@@ -391,27 +445,24 @@ export function subscribeTransactions(uid, mode, callback, onError) {
 }
 
 export async function addTransaction(uid, txData, mode) {
-  const payload = {
-    type: txData.type === 'income' ? 'income' : 'expense',
-    amount: Math.round(Number(txData.amount) * 100) / 100,
-    category: String(txData.category || 'Other').trim(),
-    date: String(txData.date),
-    note: String(txData.note || '').trim(),
-  };
+  const payload = makeTransactionPayload(txData);
 
   if (mode === 'firebase' && isFirebaseConfigured && db) {
     const txCol = collection(db, 'users', uid, 'transactions');
+
     await addDoc(txCol, {
       ...payload,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+
     return;
   }
 
   const key = `${PREVIEW_TX_PREFIX}${uid}`;
   const items = readJson(key, []);
   const now = new Date().toISOString();
+
   const next = [
     {
       id: `tx_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
@@ -421,35 +472,43 @@ export async function addTransaction(uid, txData, mode) {
     },
     ...items,
   ];
+
   writeJson(key, next);
   emitPreviewTx(uid, sortTransactions(next));
 }
 
 export async function updateTransaction(uid, txId, txData, mode) {
-  const payload = {
-    type: txData.type === 'income' ? 'income' : 'expense',
-    amount: Math.round(Number(txData.amount) * 100) / 100,
-    category: String(txData.category || 'Other').trim(),
-    date: String(txData.date),
-    note: String(txData.note || '').trim(),
-  };
+  const key = `${PREVIEW_TX_PREFIX}${uid}`;
 
   if (mode === 'firebase' && isFirebaseConfigured && db) {
     const ref = doc(db, 'users', uid, 'transactions', txId);
+
+    const existing = await getDoc(ref);
+    const previousCategory = existing.exists()
+      ? existing.data().category
+      : '';
+
+    const payload = makeTransactionPayload(txData, previousCategory);
+
     await updateDoc(ref, {
       ...payload,
       updatedAt: serverTimestamp(),
     });
+
     return;
   }
 
-  const key = `${PREVIEW_TX_PREFIX}${uid}`;
   const items = readJson(key, []);
-  const next = items.map((item) =>
-    item.id === txId
-      ? { ...item, ...payload, updatedAt: new Date().toISOString() }
-      : item
-  );
+  const next = items.map((item) => {
+    if (item.id !== txId) return item;
+
+    return {
+      ...item,
+      ...makeTransactionPayload(txData, item.category),
+      updatedAt: new Date().toISOString(),
+    };
+  });
+
   writeJson(key, next);
   emitPreviewTx(uid, sortTransactions(next));
 }
@@ -464,49 +523,58 @@ export async function deleteTransaction(uid, txId, mode) {
   const key = `${PREVIEW_TX_PREFIX}${uid}`;
   const items = readJson(key, []);
   const next = items.filter((item) => item.id !== txId);
+
   writeJson(key, next);
   emitPreviewTx(uid, sortTransactions(next));
 }
 
-export async function restoreTransactions(uid, incomingList, restoreMode, storageMode) {
+export async function restoreTransactions(
+  uid,
+  incomingList,
+  restoreMode,
+  storageMode
+) {
   if (storageMode === 'firebase' && isFirebaseConfigured && db) {
     const txCol = collection(db, 'users', uid, 'transactions');
     const ops = [];
 
     if (restoreMode === 'replace') {
       const existingSnap = await getDocs(txCol);
+
       existingSnap.docs.forEach((d) => {
         ops.push({ kind: 'delete', ref: d.ref });
       });
     }
 
     for (const item of incomingList) {
-      const ref = item.id ? doc(db, 'users', uid, 'transactions', item.id) : doc(txCol);
+      const ref = item.id
+        ? doc(db, 'users', uid, 'transactions', item.id)
+        : doc(txCol);
+
       ops.push({
         kind: 'set',
         ref,
         data: {
-          type: item.type,
-          amount: Number(item.amount),
-          category: item.category,
-          date: item.date,
-          note: item.note || '',
+          ...makeTransactionPayload(item),
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         },
       });
     }
 
-    // Firestore writeBatch limit is 500 ops; commit in safe chunks of 450
     const CHUNK_SIZE = 450;
+
     for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
       const batch = writeBatch(db);
+
       for (const op of ops.slice(i, i + CHUNK_SIZE)) {
         if (op.kind === 'delete') batch.delete(op.ref);
         else batch.set(op.ref, op.data);
       }
+
       await batch.commit();
     }
+
     return incomingList.length;
   }
 
@@ -516,21 +584,22 @@ export async function restoreTransactions(uid, incomingList, restoreMode, storag
   const now = new Date().toISOString();
 
   for (const item of incomingList) {
-    const id = item.id || `tx_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const id =
+      item.id ||
+      `tx_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+
     byId.set(id, {
       id,
-      type: item.type,
-      amount: Number(item.amount),
-      category: item.category,
-      date: item.date,
-      note: item.note || '',
+      ...makeTransactionPayload(item),
       createdAt: item.createdAt || now,
       updatedAt: now,
     });
   }
 
   const merged = sortTransactions(Array.from(byId.values()));
+
   writeJson(key, merged);
   emitPreviewTx(uid, merged);
+
   return incomingList.length;
 }
